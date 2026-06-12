@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Broadcaster - Contact Center</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #1e293b; border-radius: 12px; padding: 40px; max-width: 500px; width: 100%; margin: 20px; border: 1px solid #334155; text-align: center; }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; color: #38bdf8; }
+    p { color: #94a3b8; margin-bottom: 24px; font-size: 0.9rem; }
+    .status { padding: 16px; border-radius: 8px; margin-bottom: 20px; font-weight: 600; }
+    .status.idle { background: #0f172a; color: #64748b; border: 1px solid #334155; }
+    .status.connecting { background: #1e3a5f; color: #38bdf8; border: 1px solid #38bdf8; }
+    .status.active { background: #052e16; color: #22c55e; border: 1px solid #22c55e; }
+    .status.error { background: #450a0a; color: #ef4444; border: 1px solid #ef4444; }
+    .btn { padding: 14px 32px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; width: 100%; }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: transparent; border: 1px solid #334155; color: #e2e8f0; margin-top: 12px; display: inline-block; text-decoration: none; padding: 12px 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+    .btn-secondary:hover { background: #334155; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 12px 24px; border-radius: 8px; color: white; font-weight: 500; display: none; z-index: 1000; white-space: nowrap; }
+    .toast.show { display: block; animation: slideIn 0.3s ease; }
+    .toast.success { background: #22c55e; }
+    .toast.error { background: #ef4444; }
+    .toast.info { background: #38bdf8; }
+    @keyframes slideIn { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Broadcast de Audio</h1>
+    <p>Transmite audio en vivo a todos los oyentes conectados</p>
+    <div id="status" class="status idle">Listo para transmitir</div>
+    <button id="startBtn" class="btn btn-primary">Iniciar Broadcast</button>
+    <a href="/agent.html" class="btn-secondary">← Volver al panel</a>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/mediasoup-client.js"></script>
+  <script>
+    var socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
+    var startBtn = document.getElementById('startBtn');
+    var statusEl = document.getElementById('status');
+
+    function showToast(msg, type) {
+      type = type || 'info';
+      var toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = 'toast show ' + type;
+      setTimeout(function() { toast.className = 'toast'; }, 4000);
+    }
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = 'status ' + cls;
+    }
+
+    startBtn.onclick = async function() {
+      startBtn.disabled = true;
+      startBtn.textContent = 'Iniciando...';
+      setStatus('Conectando con el servidor...', 'connecting');
+
+      try {
+        var audioContext = new AudioContext();
+        var response = await fetch('/sample.mp3');
+        if (!response.ok) throw new Error('No se encontro sample.mp3');
+        var arrayBuffer = await response.arrayBuffer();
+        var audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+        setStatus('Audio cargado, conectando WebRTC...', 'connecting');
+
+        var destination = audioContext.createMediaStreamDestination();
+        var source = audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.loop = true;
+        source.connect(destination);
+        source.start();
+
+        var track = destination.stream.getAudioTracks()[0];
+
+        var rtpCapabilities = await new Promise(function(resolve) {
+          socket.emit('getRtpCapabilities', function(data) { resolve(data); });
+        });
+
+        var device = new mediasoupClient.Device();
+        await device.load({ routerRtpCapabilities: rtpCapabilities });
+
+        var transportData = await new Promise(function(resolve) {
+          socket.emit('createProducerTransport', function(data) { resolve(data); });
+        });
+
+        var transport = device.createSendTransport(transportData);
+
+        transport.on('connect', function(_a, callback, errback) {
+          socket.emit('connectProducerTransport', { dtlsParameters: _a }, function(r) {
+            if (r && r.error) return errback(new Error(r.error));
+            callback();
+          });
+        });
+
+        transport.on('produce', function(_a, callback, errback) {
+          socket.emit('produce', { kind: _a.kind, rtpParameters: _a.rtpParameters }, function(r) {
+            if (!r || r.error) return errback(new Error(r ? r.error : 'sin respuesta'));
+            callback({ id: r.id });
+          });
+        });
+
+        transport.on('connectionstatechange', function(state) {
+          if (state === 'connected') {
+            setStatus('Transmitiendo en vivo', 'active');
+            startBtn.textContent = 'Transmitiendo';
+            showToast('Broadcast iniciado correctamente', 'success');
+          } else if (state === 'failed' || state === 'disconnected') {
+            setStatus('Error de conexion WebRTC', 'error');
+            startBtn.disabled = false;
+            startBtn.textContent = 'Reintentar Broadcast';
+          }
+        });
+
+        await transport.produce({ track: track });
+      } catch (err) {
+        console.error('Error:', err);
+        setStatus('Error: ' + err.message, 'error');
+        showToast('Error: ' + err.message, 'error');
+        startBtn.disabled = false;
+        startBtn.textContent = 'Reintentar Broadcast';
+      }
+    };
+  </script>
+</body>
+</html>

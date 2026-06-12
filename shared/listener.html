@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oyente – Broadcast en Vivo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #1e293b; border-radius: 12px; padding: 40px; max-width: 480px; width: 100%; margin: 20px; border: 1px solid #334155; text-align: center; }
+    .icon { font-size: 3rem; margin-bottom: 16px; }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; color: #38bdf8; }
+    p  { color: #94a3b8; margin-bottom: 24px; font-size: 0.9rem; }
+    .status { padding: 14px 20px; border-radius: 8px; margin-bottom: 20px; font-weight: 600; font-size: 0.95rem; }
+    .idle       { background: #0f172a; color: #64748b; border: 1px solid #334155; }
+    .connecting { background: #1e3a5f; color: #38bdf8; border: 1px solid #38bdf8; }
+    .active     { background: #052e16; color: #22c55e; border: 1px solid #22c55e; }
+    .error      { background: #450a0a; color: #ef4444; border: 1px solid #ef4444; }
+    .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-primary:hover:not(:disabled) { background: #7dd3fc; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-back { display: inline-block; margin-top: 14px; padding: 10px 24px; background: transparent; border: 1px solid #334155; border-radius: 8px; color: #e2e8f0; font-size: 0.9rem; text-decoration: none; cursor: pointer; }
+    .btn-back:hover { background: #334155; }
+    .listeners-info { margin-top: 16px; font-size: 0.85rem; color: #64748b; }
+    audio { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🎧</div>
+    <h1>Broadcast en Vivo</h1>
+    <p>Escucha la transmisión de audio del Contact Center</p>
+    <div id="statusBox" class="status idle">Esperando para conectar…</div>
+    <button id="startBtn" class="btn btn-primary">Conectar y Escuchar</button>
+    <button onclick="window.location.href='/agent.html'" class="btn-back">&larr; Panel de Agente</button>
+    <div class="listeners-info" id="listenersInfo"></div>
+  </div>
+
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/mediasoup-client.js"></script>
+  <script>
+    const Device = typeof mediasoupClient !== 'undefined' ? mediasoupClient.Device : null;
+
+    const socket      = io(window.location.origin, { transports: ['websocket','polling'] });
+    const startBtn    = document.getElementById('startBtn');
+    const statusBox   = document.getElementById('statusBox');
+    const remoteAudio = document.getElementById('remoteAudio');
+    const listenersInfo = document.getElementById('listenersInfo');
+
+    function setStatus(text, cls) {
+      statusBox.textContent = text;
+      statusBox.className   = 'status ' + cls;
+    }
+
+    socket.on('broadcastStatus', data => {
+      if (data.listenerCount !== undefined)
+        listenersInfo.textContent = data.listenerCount + ' oyente(s) conectado(s)';
+      if (!data.active) setStatus('El broadcast terminó', 'idle');
+    });
+
+    if (!Device) { setStatus('mediasoup-client no disponible', 'error'); }
+    else startBtn.onclick = async () => {
+      startBtn.disabled    = true;
+      startBtn.textContent = 'Conectando…';
+      setStatus('Obteniendo capacidades…', 'connecting');
+
+      try {
+        console.log('[LISTENER] Iniciando conexion...');
+        const rtpCapabilities = await new Promise((resolve, reject) => {
+          socket.emit('getRtpCapabilities', data => {
+            if (data?.error) return reject(new Error(data.error));
+            resolve(data);
+          });
+        });
+        console.log('[LISTENER] RTP capabilities obtenidas');
+
+        setStatus('Cargando dispositivo WebRTC…', 'connecting');
+        const device = new Device();
+        await device.load({ routerRtpCapabilities: rtpCapabilities });
+        console.log('[LISTENER] Device cargado');
+
+        const transportData = await new Promise((resolve, reject) => {
+          socket.emit('createConsumerTransport', data => {
+            if (data?.error) return reject(new Error(data.error));
+            resolve(data);
+          });
+        });
+        console.log('[LISTENER] Consumer transport creado');
+
+        const transport = device.createRecvTransport(transportData);
+
+        transport.on('connect', ({ dtlsParameters }, callback, errback) => {
+          socket.emit('connectConsumerTransport', { dtlsParameters }, resp => {
+            if (resp?.error) return errback(new Error(resp.error));
+            callback();
+          });
+        });
+
+        transport.on('connectionstatechange', state => {
+          if (state === 'failed') setStatus('Error de conexión WebRTC', 'error');
+        });
+
+        setStatus('Esperando audio del broadcast…', 'connecting');
+        console.log('[LISTENER] Solicitando consume...');
+        const consumerData = await new Promise((resolve, reject) => {
+          socket.emit('consume', { rtpCapabilities: device.rtpCapabilities }, data => {
+            if (data?.error) return reject(new Error(data.error));
+            resolve(data);
+          });
+        });
+        console.log('[LISTENER] consume data recibida, id:', consumerData.id);
+
+        const consumer = await transport.consume({
+          id:            consumerData.id,
+          producerId:    consumerData.producerId,
+          kind:          consumerData.kind,
+          rtpParameters: consumerData.rtpParameters
+        });
+        console.log('[LISTENER] Consumer local creado, track enabled:', consumer.track.enabled);
+
+        remoteAudio.srcObject = new MediaStream([consumer.track]);
+        var playPromise = remoteAudio.play();
+        console.log('[LISTENER] play() llamado');
+        playPromise.catch(function () {
+          console.log('[LISTENER] Autoplay bloqueado, retry en click');
+          document.addEventListener('click', function retry() {
+            remoteAudio.play().catch(function () {});
+            document.removeEventListener('click', retry);
+          }, { once: true });
+        });
+
+        await new Promise(resolve => socket.emit('resume', resolve));
+        console.log('[LISTENER] Consumer reanudado');
+
+        setStatus('Escuchando el broadcast en vivo', 'active');
+        startBtn.textContent = 'Conectado';
+
+      } catch (err) {
+        console.error('[listener]', err);
+        setStatus('Error: ' + err.message, 'error');
+        startBtn.disabled    = false;
+        startBtn.textContent = 'Reintentar';
+      }
+    };
+  </script>
+</body>
+</html>

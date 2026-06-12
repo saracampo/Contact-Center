@@ -1,0 +1,21 @@
+{
+  "name": "contact-center-omnicanal",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Contact Center con mediasoup SFU",
+  "main": "server.js",
+  "scripts": {
+    "start":     "MEDIASOUP_IP=192.168.56.10 node server.js",
+    "dev":       "MEDIASOUP_IP=192.168.56.10 node --watch server.js",
+    "client":    "vite --host 0.0.0.0 --port 5173",
+    "build:ms":  "npx esbuild --bundle --outfile=public/mediasoup-client.js --format=iife --global-name=mediasoupClient --platform=browser mediasoup-client"
+  },
+  "dependencies": {
+    "express":          "^5.2.1",
+    "mediasoup":        "^3.19.22",
+    "mediasoup-client": "^3.20.0",
+    "socket.io":        "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "vite":             "^8.0.11"
+  }
+}

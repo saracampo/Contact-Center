@@ -1,0 +1,26 @@
+[Unit]
+Description=Contact Center Omnicanal – mediasoup + ARI + AMI
+After=network.target asterisk.service
+Wants=asterisk.service
+
+[Service]
+Type=simple
+User=vagrant
+WorkingDirectory=/home/vagrant/app
+Environment=MEDIASOUP_IP=192.168.56.10
+Environment=PORT=3000
+Environment=ARI_URL=http://localhost:8088
+Environment=ARI_USER=my_ari_user
+Environment=ARI_PASS=supersecret
+Environment=AMI_HOST=localhost
+Environment=AMI_PORT=5038
+Environment=AMI_USER=my_dashboard_app
+Environment=AMI_PASS=mysecretpassword
+ExecStart=/usr/bin/node /home/vagrant/app/server.js
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

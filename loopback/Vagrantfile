@@ -1,0 +1,68 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure("2") do |config|
+
+  config.vm.box      = "ubuntu/jammy64"   # Ubuntu 22.04
+  config.vm.hostname = "loopback-vm"
+
+  # IP fija para acceder desde el navegador del host
+  config.vm.network "private_network", ip: "192.168.56.10"
+
+  # Puerto del servidor Node
+  config.vm.network "forwarded_port", guest: 3000, host: 3000
+
+  # Puerto de Vite (cliente)
+  config.vm.network "forwarded_port", guest: 5173, host: 5173
+
+  # Puertos UDP para WebRTC (mediasoup)
+  (40000..40010).each do |p|
+    config.vm.network "forwarded_port", guest: p, host: p, protocol: "udp"
+  end
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name   = "loopback-vm"
+    vb.memory = "2048"
+    vb.cpus   = 2
+  end
+
+  # Carpeta compartida: el código fuente en tu Windows
+  # queda disponible dentro de la VM en /home/vagrant/project
+  config.vm.synced_folder ".", "/home/vagrant/project", create: true
+
+  $script = <<-SCRIPT
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    echo "=== [1/4] Actualizando paquetes ==="
+    sudo apt-get update -y -qq
+    sudo apt-get install -y build-essential python3-pip curl 2>&1 | tail -3
+
+    echo "=== [2/4] Instalando NVM + Node LTS ==="
+    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+    export NVM_DIR="$HOME/.nvm"
+    source "$NVM_DIR/nvm.sh"
+    nvm install --lts
+    nvm use --lts
+    echo "Node: $(node -v)  npm: $(npm -v)"
+
+    echo "=== [3/4] Instalando dependencias npm ==="
+    cd /home/vagrant/project
+    npm install 2>&1 | tail -5
+
+    echo "=== [4/4] Listo ==="
+    echo ""
+    echo "=========================================="
+    echo "  vagrant ssh"
+    echo "  cd ~/project"
+    echo ""
+    echo "  Terminal 1:  npm run server"
+    echo "  Terminal 2:  npm run client"
+    echo ""
+    echo "  Navegador: http://192.168.56.10:5173"
+    echo "=========================================="
+  SCRIPT
+
+  config.vm.provision "shell", privileged: false, inline: $script
+
+end

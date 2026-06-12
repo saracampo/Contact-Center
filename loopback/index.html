@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mediasoup – Audio Loopback</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 40px;
+      max-width: 480px;
+      width: 100%;
+      margin: 20px;
+      text-align: center;
+    }
+    h1 { font-size: 1.4rem; color: #38bdf8; margin-bottom: 6px; }
+    .subtitle { color: #64748b; font-size: 0.85rem; margin-bottom: 28px; }
+
+    #status {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      min-height: 22px;
+      color: #64748b;
+    }
+
+    button {
+      padding: 14px 40px;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-bottom: 24px;
+    }
+    button:hover:not(:disabled) { background: #7dd3fc; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #log {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: left;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    audio { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>mediasoup Audio Loopback</h1>
+    <p class="subtitle">Produce y consume audio en la misma página via WebRTC SFU</p>
+
+    <div id="status">Listo para iniciar</div>
+
+    <button id="startBtn">Iniciar</button>
+
+    <div id="log">Esperando…</div>
+  </div>
+
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de Agente - Contact Center</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#0f172a;--surface:#1e293b;--border:#334155;--text:#e2e8f0;--muted:#94a3b8;--blue:#38bdf8;--green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--gray:#64748b}
+    body{font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .login-box{background:var(--surface);border-radius:12px;padding:40px;max-width:400px;width:100%;text-align:center;border:1px solid var(--border)}
+    .login-box h1{font-size:1.4rem;color:var(--blue);margin-bottom:6px}
+    .login-box p{color:var(--muted);font-size:.85rem;margin-bottom:24px}
+    .login-box input{display:block;width:100%;padding:11px 14px;margin-bottom:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:1rem}
+    .login-box input:focus{outline:none;border-color:var(--blue)}
+    .login-box button{width:100%;padding:12px;background:var(--blue);color:var(--bg);border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer}
+    .login-box button:hover{background:#7dd3fc}
+    #dashboard{display:none}
+    #dashboard.show{display:block}
+    .container{max-width:1300px;margin:0 auto;padding:20px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+    .topbar h1{font-size:1.2rem;color:var(--blue)}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+    @media(max-width:1000px){.grid-3{grid-template-columns:1fr 1fr}}
+    @media(max-width:640px){.grid-3,.grid-2{grid-template-columns:1fr}}
+    .card{background:var(--surface);border-radius:10px;padding:18px;border:1px solid var(--border)}
+    .card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+    .card-title{font-size:.78rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
+    .btn{padding:9px 18px;border:none;border-radius:7px;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .15s}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .btn:not(:disabled):hover{opacity:.82}
+    .btn-primary{background:var(--blue);color:var(--bg)}
+    .btn-success{background:var(--green);color:#052e16}
+    .btn-danger{background:var(--red);color:#450a0a}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn-sm{padding:5px 10px;font-size:.78rem}
+    .badge{padding:3px 10px;border-radius:20px;font-size:.78rem;font-weight:600}
+    .badge-disponible{background:var(--green);color:#052e16}
+    .badge-ocupado{background:var(--red);color:#450a0a}
+    .badge-pausa{background:var(--yellow);color:#451a03}
+    .badge-desconectado{background:var(--gray);color:var(--bg)}
+    .status-select{padding:7px 10px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.875rem}
+    .input-row{display:flex;gap:8px;align-items:center}
+    .input-row input{flex:1;padding:9px 12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.875rem}
+    .input-row input:focus{outline:none;border-color:var(--blue)}
+    .bc-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+    .bc-dot{width:11px;height:11px;border-radius:50%}
+    .bc-dot.active{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.5s infinite}
+    .bc-dot.inactive{background:var(--gray)}
+    @keyframes pulse{0%,100%{box-shadow:0 0 4px var(--green)}50%{box-shadow:0 0 12px var(--green)}}
+    .listener-link{color:var(--blue);font-size:.82rem;word-break:break-all;text-decoration:none}
+    .listener-link:hover{text-decoration:underline}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:.875rem}
+    th{font-size:.75rem;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+    tr:last-child td{border-bottom:none}
+    .conf-room{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:7px;background:var(--bg);margin-bottom:6px;border:1px solid var(--border)}
+    .conf-room-name{font-size:.875rem;font-weight:600}
+    .conf-room-size{font-size:.78rem;color:var(--muted)}
+    .log-box{font-family:monospace;font-size:.78rem;max-height:200px;overflow-y:auto;color:var(--muted);line-height:1.6}
+    .log-ok{color:var(--green)}
+    .log-error{color:var(--red)}
+    .toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:8px;color:white;font-weight:500;font-size:.9rem;display:none;z-index:9999;min-width:200px}
+    .toast.show{display:block;animation:tin .25s ease}
+    .toast-ok{background:var(--green);color:#052e16}
+    .toast-error{background:var(--red)}
+    .toast-info{background:#1e40af}
+    @keyframes tin{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+    .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:10000}
+    .modal-box{background:var(--surface);border-radius:12px;padding:30px 36px;max-width:400px;width:90%;text-align:center;border:1px solid var(--border);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+    .modal-box h2{margin-bottom:8px;font-size:1.1rem;color:var(--blue)}
+    .modal-box p{margin-bottom:20px;color:var(--muted);font-size:.9rem}
+    .modal-buttons{display:flex;gap:12px;justify-content:center}
+    .modal-buttons .btn{min-width:120px}
+    .call-info{background:var(--bg);border-radius:8px;padding:10px 12px;margin-top:8px;display:none;border:1px solid var(--border)}
+    .call-info.activo{display:block}
+    .call-info .calle{font-weight:600;color:var(--green)}
+    .badge-call{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.72rem;background:var(--green);color:#052e16;margin-left:6px;animation:pulse 1.5s infinite}
+    .call-actions{display:flex;gap:8px;margin-top:8px}
+    .chat-box{background:var(--bg);border-radius:8px;border:1px solid var(--border);margin-top:12px;display:none;flex-direction:column;max-height:280px}
+    .chat-box.activo{display:flex}
+    .chat-messages{flex:1;overflow-y:auto;padding:10px;max-height:180px;font-size:.82rem;line-height:1.5}
+    .chat-msg{margin-bottom:6px}
+    .chat-msg .author{color:var(--blue);font-weight:600}
+    .chat-msg .time{color:var(--muted);font-size:.7rem;margin-left:6px}
+    .chat-msg .text{color:var(--text);display:block;padding-left:2px}
+    .chat-input-row{display:flex;gap:6px;padding:8px;border-top:1px solid var(--border)}
+    .chat-input-row input{flex:1;padding:7px 10px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.82rem}
+    .chat-input-row input:focus{outline:none;border-color:var(--blue)}
+    .chat-input-row .btn{padding:7px 14px;font-size:.78rem}
+    .radio-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;border-radius:7px;font-size:.875rem;font-weight:600;cursor:pointer;transition:all .15s}
+    .radio-btn.on{background:var(--green);color:#052e16}
+    .radio-btn.off{background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+    .radio-btn svg{width:18px;height:18px;fill:currentColor}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginView" class="login-wrap">
+  <div class="login-box">
+    <h1>Contact Center</h1>
+    <p>Broadcast · Conferencias · Llamadas P2P</p>
+    <input type="text" id="agentId"   placeholder="ID del agente (6001, 6002, 6003)" value="6001">
+    <input type="text" id="agentName" placeholder="Nombre del agente" value="Agente 6001">
+    <button onclick="login()">Entrar al panel</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="container">
+
+  <div class="topbar">
+    <h1>Panel de Agente: <span id="displayName">-</span></h1>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="myStatusBadge" class="badge badge-desconectado">desconectado</span>
+      <select id="statusSelect" class="status-select" onchange="changeStatus()">
+        <option value="disponible">Disponible</option>
+        <option value="ocupado">Ocupado</option>
+        <option value="pausa">En Pausa</option>
+      </select>
+      <button class="btn btn-outline btn-sm" onclick="logout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="grid-3">
+
+    <!-- Llamada directa -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Llamada Directa</span></div>
+      <div class="input-row">
+        <input type="text" id="callNumber" placeholder="Numero destino (6001-6003)">
+        <button class="btn btn-success" id="callBtn" onclick="makeCall()">Llamar</button>
+      </div>
+      <div id="callStatus" style="margin-top:10px;font-size:.82rem;color:var(--muted)"></div>
+      <div class="call-info" id="callInfo">
+        <div>En llamada con: <span class="calle" id="callPeerName">-</span><span class="badge-call">ACTIVA</span></div>
+        <div class="call-actions">
+          <button class="btn btn-danger btn-sm" onclick="hangUp()">Colgar</button>
+        </div>
+        <audio id="callRemoteAudio" autoplay playsinline style="display:none"></audio>
+      </div>
+    </div>
+
+    <!-- Broadcast -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Broadcast de Audio</span>
+        <span id="listenerCount" style="font-size:.78rem;color:var(--muted)">0 oyentes</span>
+      </div>
+      <div class="bc-row">
+        <span class="bc-dot inactive" id="bcDot"></span>
+        <span id="bcLabel" style="font-size:.875rem">Inactivo</span>
+      </div>
+      <div id="listenerLinkRow" style="display:none;margin-bottom:10px">
+        <a id="listenerLink" href="#" target="_blank" class="listener-link"></a>
+      </div>
+      <div id="bcProgress" style="display:none;font-size:.82rem;color:var(--yellow);margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="startBcBtn" onclick="startBroadcast()">Iniciar</button>
+        <button class="btn btn-danger"  id="stopBcBtn"  onclick="stopBroadcast()" disabled>Detener</button>
+        <a href="/listener.html" class="btn btn-outline btn-sm" target="_blank">Listener</a>
+        <button class="radio-btn off" id="radioBtn" onclick="toggleRadio()">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" id="radioIconSvg">
+            <path id="radioIconPath" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.21-1.79 4-4 4s-4-1.79-4-4H7c0 2.76 2.24 5 5 5s5-2.24 5-5h-1z"/>
+          </svg>
+          <span id="radioLabel">Radio</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Conferencias -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Salas de Conferencia</span>
+        <button class="btn btn-primary btn-sm" onclick="showJoinConf()">+ Unirse / Crear</button>
+      </div>
+      <div id="joinConfRow" style="display:none;margin-bottom:12px">
+        <div class="input-row">
+          <input type="text" id="confRoomId" placeholder="Nombre de la sala" value="sala-1">
+          <button class="btn btn-success btn-sm" onclick="joinConference()">Entrar</button>
+        </div>
+      </div>
+      <div id="confList"><div style="color:var(--muted);font-size:.82rem">No hay salas activas</div></div>
+      <div id="myConfRoom" style="margin-top:10px;display:none">
+        <div style="font-size:.82rem;color:var(--green);margin-bottom:6px">En sala: <strong id="myRoomName"></strong></div>
+        <button class="btn btn-danger btn-sm" onclick="leaveConference()">Salir de sala</button>
+      </div>
+      <div class="chat-box" id="confChatBox">
+        <div class="chat-messages" id="confChatMessages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="confChatInput" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')sendConfChat()">
+          <button class="btn btn-primary btn-sm" onclick="sendConfChat()">Enviar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Agentes</span>
+        <span id="agentCount" style="font-size:.78rem;color:var(--muted)">0 conectados</span>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Nombre</th><th>Estado</th></tr></thead>
+        <tbody id="agentTableBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Log de Eventos</span>
+        <button class="btn btn-outline btn-sm" onclick="clearLog()">Limpiar</button>
+      </div>
+      <div id="eventLog" class="log-box">Conectando al servidor...</div>
+    </div>
+  </div>
+
+</div><!-- /dashboard -->
+
+<!-- Modal llamada entrante -->
+<div id="incomingCallModal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h2>Llamada entrante</h2>
+    <p id="incomingCallInfo">Llamada de Agente 6001</p>
+    <div class="modal-buttons">
+      <button class="btn btn-success" id="acceptCallBtn" onclick="acceptIncomingCall()">Aceptar</button>
+      <button class="btn btn-danger"  onclick="rejectIncomingCall()">Rechazar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/mediasoup-client.js"></script>
+<script>
+(async function () {
+
+  var Device = typeof mediasoupClient !== 'undefined' ? mediasoupClient.Device : null;
+  if (Device) {
+    addLog('mediasoup-client listo', 'log-ok');
+  } else {
+    addLog('mediasoup-client no disponible', 'log-error');
+  }
+
+  var socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
+  var S = { agentId: null, agentName: null, currentRoom: null, currentCallId: null, otherCaller: null };
+  var bcTransport = null, bcAudioCtx = null, bcSource = null;
+
+  // Estado de llamada P2P
+  var callDevice        = null;
+  var callSendTransport = null;
+  var callRecvTransport = null;
+  var callLocalStream   = null;
+  var callAudio         = null;
+  var callSenderStarting = false;
+
+  // Estado de conferencia WebRTC
+  var confDevice        = null;
+  var confSendTransport = null;
+  var confLocalStream   = null;
+  var confRecvMap       = new Map(); // producerId → { transport, consumer, audioEl }
+
+  // Estado de radio externa
+  var radioAudio   = null;
+  var radioPlaying = false;
+
+  function playAudioSafe(el) {
+    var p = el.play();
+    if (p) p.catch(function () {
+      document.addEventListener('click', function retry() {
+        el.play().catch(function () {});
+        document.removeEventListener('click', retry);
+      }, { once: true });
+    });
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function addLog(msg, cls) {
+    var box = document.getElementById('eventLog');
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = cls || '';
+    d.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+    box.appendChild(d);
+    if (box.children.length > 200) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function toast(msg, type) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show toast-' + (type || 'info');
+    setTimeout(function () { el.className = 'toast'; }, 3500);
+  }
+
+  function escapeHtml(t) {
+    var d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+  }
+
+  function renderChatMessage(fromName, message, timestamp) {
+    var box = document.getElementById('confChatMessages');
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = 'chat-msg';
+    d.innerHTML = '<span class="author">' + escapeHtml(fromName) + '</span>'
+                + '<span class="time">' + new Date(timestamp).toLocaleTimeString() + '</span>'
+                + '<span class="text">' + escapeHtml(message) + '</span>';
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ── Llamadas P2P WebRTC ───────────────────────────────────────────────────
+  async function ensureCallDevice() {
+    if (callDevice) return callDevice;
+    var rtpCaps = await new Promise(function (r) { socket.emit('getRtpCapabilities', r); });
+    if (rtpCaps && rtpCaps.error) throw new Error(rtpCaps.error);
+    callDevice = new Device();
+    await callDevice.load({ routerRtpCapabilities: rtpCaps });
+    return callDevice;
+  }
+
+  async function setupCallSender() {
+    if (callSendTransport || callSenderStarting) return;
+    callSenderStarting = true;
+    try {
+      if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+        throw new Error('navegador sin soporte de microfono (HTTP)');
+      }
+      callLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } catch (e) {
+      addLog('Usando audio silencioso (sin microfono): ' + e.message);
+      var ctx = new AudioContext();
+      var dst = ctx.createMediaStreamDestination();
+      var osc = ctx.createOscillator();
+      osc.frequency.value = 0;
+      osc.connect(dst);
+      osc.start();
+      callLocalStream = dst.stream;
+    }
+    var device = await ensureCallDevice();
+    var tData  = await new Promise(function (r) { socket.emit('call:createSendTransport', { callId: S.currentCallId }, r); });
+    if (tData.error) throw new Error(tData.error);
+
+    callSendTransport = device.createSendTransport(tData);
+    callSendTransport.on('connect', function (params, cb, eb) {
+      socket.emit('call:connectSendTransport', { callId: S.currentCallId, dtlsParameters: params.dtlsParameters }, function (r) {
+        if (r && r.error) return eb(new Error(r.error)); cb();
+      });
+    });
+    callSendTransport.on('produce', function (params, cb, eb) {
+      socket.emit('call:produce', { callId: S.currentCallId, kind: params.kind, rtpParameters: params.rtpParameters }, function (r) {
+        if (!r || r.error) return eb(new Error(r ? r.error : 'sin respuesta'));
+        cb({ id: r.id });
+      });
+    });
+    await callSendTransport.produce({ track: callLocalStream.getAudioTracks()[0] });
+    addLog('Audio enviado en llamada', 'log-ok');
+  }
+
+  async function setupCallReceiver(producerId) {
+    var device = await ensureCallDevice();
+    var tData  = await new Promise(function (r) { socket.emit('call:createRecvTransport', { callId: S.currentCallId }, r); });
+    if (tData.error) throw new Error(tData.error);
+
+    callRecvTransport = device.createRecvTransport(tData);
+    callRecvTransport.on('connect', function (params, cb, eb) {
+      socket.emit('call:connectRecvTransport', { callId: S.currentCallId, dtlsParameters: params.dtlsParameters }, function (r) {
+        if (r && r.error) return eb(new Error(r.error)); cb();
+      });
+    });
+    var rtpCaps = device.rtpCapabilities;
+    var data    = await new Promise(function (r) { socket.emit('call:consume', { callId: S.currentCallId, producerId: producerId, rtpCapabilities: rtpCaps }, r); });
+    if (data.error) throw new Error(data.error);
+
+    var consumer = await callRecvTransport.consume({ id: data.id, producerId: data.producerId, kind: data.kind, rtpParameters: data.rtpParameters });
+    callAudio = document.getElementById('callRemoteAudio');
+    callAudio.srcObject = new MediaStream([consumer.track]);
+    callAudio.volume = 1;
+    playAudioSafe(callAudio);
+    addLog('Audio recibido en llamada', 'log-ok');
+  }
+
+  async function hangUpCall() {
+    if (!S.currentCallId) return;
+    socket.emit('callEnded', { callId: S.currentCallId });
+    cleanupCall();
+  }
+
+  async function consumeConferenceProducer(roomId, producerId) {
+    if (!confDevice || confRecvMap.has(producerId)) return;
+    try {
+      var rtpCaps = confDevice.rtpCapabilities;
+      var data    = await new Promise(function (r) {
+        socket.emit('conference:consume', { roomId: roomId, producerId: producerId, rtpCapabilities: rtpCaps }, r);
+      });
+      if (data && data.error) throw new Error(data.error);
+
+      var transport = confDevice.createRecvTransport(data.transportParams);
+      transport.on('connect', function (params, cb, eb) {
+        socket.emit('connectConsumerTransport', { dtlsParameters: params.dtlsParameters }, function (r) {
+          if (r && r.error) return eb(new Error(r.error)); cb();
+        });
+      });
+
+      var consumer = await transport.consume({
+        id: data.id, producerId: data.producerId,
+        kind: data.kind, rtpParameters: data.rtpParameters
+      });
+      var audio = document.createElement('audio');
+      audio.autoplay = true;
+      audio.playsinline = true;
+      audio.style.display = 'none';
+      audio.srcObject = new MediaStream([consumer.track]);
+      document.body.appendChild(audio);
+      playAudioSafe(audio);
+      confRecvMap.set(producerId, { transport: transport, consumer: consumer, audioEl: audio });
+      addLog('Audio recibido de productor ' + producerId.slice(0, 8) + '...', 'log-ok');
+    } catch (e) {
+      addLog('Error al consumir productor: ' + e.message, 'log-error');
+    }
+  }
+
+  function cleanupCall() {
+    S.currentCallId = null;
+    S.otherCaller   = null;
+    if (callSendTransport) { try { callSendTransport.close(); } catch (_) {} callSendTransport = null; }
+    if (callRecvTransport) { try { callRecvTransport.close(); } catch (_) {} callRecvTransport = null; }
+    if (callLocalStream)   { callLocalStream.getTracks().forEach(function (t) { t.stop(); }); callLocalStream = null; }
+    if (callAudio)         { callAudio.pause(); callAudio.srcObject = null; callAudio = null; }
+    callDevice = null;
+    callSenderStarting = false;
+    document.getElementById('callInfo').classList.remove('activo');
+    document.getElementById('callBtn').disabled = false;
+    document.getElementById('callStatus').textContent = '';
+  }
+
+  // ── Socket events ──────────────────────────────────────────────────────────
+  socket.on('connect',    function () { addLog('Conectado al servidor', 'log-ok'); });
+  socket.on('disconnect', function () { addLog('Desconectado del servidor'); });
+  socket.on('agentsUpdate',    function (a) { renderAgents(a); });
+  socket.on('broadcastStatus', function (s) { updateBroadcastUI(s); });
+  socket.on('systemEvent',     function (ev) { addLog(ev.msg); });
+
+  socket.on('callResult', function (data) {
+    var el = document.getElementById('callStatus');
+    if (data.success) {
+      el.textContent = 'Llamando a ' + data.number + '...';
+      el.style.color  = 'var(--yellow)';
+      toast('Llamando a ' + data.number, 'info');
+      addLog('Llamada iniciada a ' + data.number, 'log-ok');
+    } else {
+      el.textContent = 'Error: ' + (data.error || 'desconocido');
+      el.style.color  = 'var(--red)';
+      toast('Error: ' + (data.error || data.number), 'error');
+      addLog('Error: ' + (data.error || data.number), 'log-error');
+    }
+  });
+
+  socket.on('incomingCall', function (data) {
+    console.log('[DEBUG] incomingCall recibido:', JSON.stringify(data));
+    console.log('[DEBUG] callId:', data.callId, 'from:', data.from, 'fromName:', data.fromName);
+    var modal = document.getElementById('incomingCallModal');
+    console.log('[DEBUG] modal existe:', !!modal, 'display:', modal ? modal.style.display : 'N/A');
+    if (!modal) {
+      alert('Llamada entrante de ' + data.fromName + ' (' + data.from + ')');
+      return;
+    }
+    document.getElementById('incomingCallInfo').textContent = 'Llamada de ' + data.fromName + ' (' + data.from + ')';
+    modal.style.display = 'flex';
+    var btn = document.getElementById('acceptCallBtn');
+    btn.dataset.callId   = data.callId;
+    btn.dataset.from     = data.from;
+    btn.dataset.fromName = data.fromName;
+    addLog('Llamada entrante de ' + data.fromName, 'log-ok');
+    toast('Llamada entrante de ' + data.fromName, 'ok');
+  });
+
+  socket.on('callAccepted', async function (data) {
+    document.getElementById('callStatus').textContent = 'Llamada establecida';
+    document.getElementById('callStatus').style.color = 'var(--green)';
+    S.currentCallId = data.callId;
+    S.otherCaller   = data.to || 'desconocido';
+    document.getElementById('callPeerName').textContent = data.toName || ('Agente ' + data.to);
+    document.getElementById('callInfo').classList.add('activo');
+    document.getElementById('callBtn').disabled = true;
+    toast('Llamada establecida', 'ok');
+    try { await setupCallSender(); } catch (e) { addLog('Error al enviar audio: ' + e.message, 'log-error'); }
+  });
+
+  socket.on('call:producerReady', async function (data) {
+    // El otro extremo ya tiene su producer listo, configurar receptor
+    if (!S.currentCallId) return;
+    try { await setupCallReceiver(data.producerId); }
+    catch (e) { addLog('Error al recibir audio: ' + e.message, 'log-error'); }
+  });
+
+  socket.on('callRejected', function (data) {
+    document.getElementById('callStatus').textContent = 'Llamada rechazada';
+    document.getElementById('callStatus').style.color = 'var(--red)';
+    toast('Llamada rechazada', 'error');
+    addLog('Llamada rechazada por ' + (data.from || 'el agente'));
+  });
+
+  socket.on('callEnded', function () {
+    toast('Llamada finalizada', 'info');
+    addLog('Llamada finalizada', 'log-ok');
+    cleanupCall();
+  });
+
+  socket.on('conferenceEvent', function (ev) {
+    addLog('Conf [' + ev.type + '] sala=' + ev.roomId + (ev.size !== undefined ? ' (' + ev.size + ' part.)' : ''));
+    refreshConferences();
+  });
+
+  socket.on('conference:message', function (data) {
+    console.log('[DEBUG] conference:message recibido:', JSON.stringify(data));
+    renderChatMessage(data.fromName, data.message, data.timestamp);
+  });
+
+  socket.on('conference:producerAdded', function (data) {
+    if (data.socketId === socket.id) return; // omitir nuestro propio producer
+    if (S.currentRoom && confDevice) {
+      consumeConferenceProducer(data.roomId, data.producerId);
+    }
+  });
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  function renderAgents(agents) {
+    var tbody = document.getElementById('agentTableBody');
+    var html = '', online = 0;
+    agents.forEach(function (a) {
+      html += '<tr>'
+            + '<td style="color:var(--muted);font-size:.8rem">' + a.id + '</td>'
+            + '<td>' + a.name + '</td>'
+            + '<td><span class="badge badge-' + a.status + '">' + a.status + '</span></td>'
+            + '</tr>';
+      if (a.loggedIn) online++;
+    });
+    tbody.innerHTML = html || '<tr><td colspan="3" style="color:var(--muted)">Sin agentes</td></tr>';
+    document.getElementById('agentCount').textContent = online + ' conectado(s)';
+  }
+
+  function updateBroadcastUI(s) {
+    var dot     = document.getElementById('bcDot');
+    var label   = document.getElementById('bcLabel');
+    var linkRow = document.getElementById('listenerLinkRow');
+    var link    = document.getElementById('listenerLink');
+    var countEl = document.getElementById('listenerCount');
+    var startBtn= document.getElementById('startBcBtn');
+    var stopBtn = document.getElementById('stopBcBtn');
+    countEl.textContent = (s.listenerCount || 0) + ' oyente(s)';
+    if (s.active) {
+      dot.className = 'bc-dot active';
+      label.textContent = 'Activo desde ' + (s.startedAt ? new Date(s.startedAt).toLocaleTimeString() : '?');
+      startBtn.disabled = true; stopBtn.disabled = false;
+      if (s.listenerUrl) { linkRow.style.display = 'block'; link.href = link.textContent = s.listenerUrl; }
+    } else {
+      dot.className = 'bc-dot inactive';
+      label.textContent = 'Inactivo';
+      startBtn.disabled = false; stopBtn.disabled = true;
+      linkRow.style.display = 'none';
+      document.getElementById('bcProgress').style.display = 'none';
+    }
+  }
+
+  function refreshConferences() {
+    socket.emit('getConferences', function (list) {
+      var el = document.getElementById('confList');
+      if (!list.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.82rem">No hay salas activas</div>'; return; }
+      el.innerHTML = list.map(function (c) {
+        return '<div class="conf-room">'
+             + '<span class="conf-room-name">' + c.roomId + '</span>'
+             + '<span class="conf-room-size">' + c.size + ' participante(s)</span>'
+             + '</div>';
+      }).join('');
+    });
+  }
+
+  // ── Auth ──────────────────────────────────────────────────────────────────
+  window.login = function () {
+    var id   = document.getElementById('agentId').value.trim();
+    var name = document.getElementById('agentName').value.trim() || ('Agente ' + id);
+    if (!id) return;
+    S.agentId = id; S.agentName = name;
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('dashboard').classList.add('show');
+    document.getElementById('displayName').textContent = name;
+    socket.emit('agentLogin', { id: id, name: name });
+    socket.emit('getBroadcastStatus', function (s) { updateBroadcastUI(s); });
+    refreshConferences();
+    addLog('Agente ' + name + ' (' + id + ') conectado', 'log-ok');
+  };
+
+  window.logout = function () {
+    if (S.currentRoom)   window.leaveConference();
+    if (S.currentCallId) hangUpCall();
+    socket.emit('agentSetStatus', { id: S.agentId, status: 'desconectado' });
+    document.getElementById('loginView').style.display = 'flex';
+    document.getElementById('dashboard').classList.remove('show');
+  };
+
+  window.changeStatus = function () {
+    var status = document.getElementById('statusSelect').value;
+    document.getElementById('myStatusBadge').className = 'badge badge-' + status;
+    document.getElementById('myStatusBadge').textContent = status;
+    socket.emit('agentSetStatus', { id: S.agentId, status: status });
+  };
+
+  // ── Llamadas ──────────────────────────────────────────────────────────────
+  window.makeCall = function () {
+    var number = document.getElementById('callNumber').value.trim();
+    if (!number) return;
+    if (S.currentCallId) { toast('Ya tienes una llamada activa', 'error'); return; }
+    S.otherCaller = number;
+    socket.emit('agentCall', { agentId: S.agentId, number: number });
+  };
+
+  window.acceptIncomingCall = function () {
+    var btn      = document.getElementById('acceptCallBtn');
+    var callId   = btn.dataset.callId;
+    var from     = btn.dataset.from;
+    var fromName = btn.dataset.fromName;
+    document.getElementById('incomingCallModal').style.display = 'none';
+    S.currentCallId = callId;
+    S.otherCaller   = from;
+    document.getElementById('callPeerName').textContent = fromName;
+    document.getElementById('callInfo').classList.add('activo');
+    document.getElementById('callBtn').disabled = true;
+    document.getElementById('callStatus').textContent = 'Conectando...';
+    socket.emit('acceptCall', { callId: callId });
+  };
+
+  window.rejectIncomingCall = function () {
+    var callId = document.getElementById('acceptCallBtn').dataset.callId;
+    document.getElementById('incomingCallModal').style.display = 'none';
+    socket.emit('rejectCall', { callId: callId });
+    addLog('Llamada rechazada', 'log-ok');
+  };
+
+  window.hangUp = function () { hangUpCall(); };
+
+  // ── Broadcast ─────────────────────────────────────────────────────────────
+  window.startBroadcast = async function () {
+    if (!Device) { toast('mediasoup-client no disponible', 'error'); return; }
+    var startBtn = document.getElementById('startBcBtn');
+    var progress = document.getElementById('bcProgress');
+    startBtn.disabled = true;
+    progress.style.display = 'block';
+    progress.textContent = 'Cargando audio...';
+    try {
+      if (bcAudioCtx) { try { bcAudioCtx.close(); } catch (_) {} }
+      bcAudioCtx = new AudioContext();
+      var resp = await fetch('/sample.mp3');
+      if (!resp.ok) throw new Error('No se encontro /sample.mp3');
+      var audioBuf = await bcAudioCtx.decodeAudioData(await resp.arrayBuffer());
+      progress.textContent = 'Conectando WebRTC...';
+      var dest = bcAudioCtx.createMediaStreamDestination();
+      bcSource = bcAudioCtx.createBufferSource();
+      bcSource.buffer = audioBuf; bcSource.loop = true;
+      bcSource.connect(dest); bcSource.start();
+      var track = dest.stream.getAudioTracks()[0];
+      var rtpCaps = await new Promise(function (r) { socket.emit('getRtpCapabilities', r); });
+      var device  = new Device();
+      await device.load({ routerRtpCapabilities: rtpCaps });
+      var tData = await new Promise(function (r) { socket.emit('createProducerTransport', r); });
+      if (tData.error) throw new Error(tData.error);
+      bcTransport = device.createSendTransport(tData);
+      bcTransport.on('connect', function (params, cb, eb) {
+        socket.emit('connectProducerTransport', { dtlsParameters: params.dtlsParameters }, function (r) {
+          if (r && r.error) return eb(new Error(r.error)); cb();
+        });
+      });
+      bcTransport.on('produce', function (params, cb, eb) {
+        socket.emit('produce', { kind: params.kind, rtpParameters: params.rtpParameters }, function (r) {
+          if (!r || r.error) return eb(new Error(r ? r.error : 'sin respuesta'));
+          cb({ id: r.id });
+        });
+      });
+      bcTransport.on('connectionstatechange', function (state) {
+        addLog('WebRTC: ' + state);
+        if (state === 'connected') { progress.style.display = 'none'; toast('Broadcast iniciado', 'ok'); addLog('Broadcast activo', 'log-ok'); }
+        if (state === 'failed')    { progress.textContent = 'Error WebRTC'; startBtn.disabled = false; }
+      });
+      await bcTransport.produce({ track: track });
+      addLog('Enviando audio...');
+    } catch (err) {
+      progress.textContent = 'Error: ' + err.message;
+      startBtn.disabled = false;
+      addLog('Error broadcast: ' + err.message, 'log-error');
+      toast('Error: ' + err.message, 'error');
+      if (bcAudioCtx) { try { bcAudioCtx.close(); } catch (_) {} bcAudioCtx = null; }
+    }
+  };
+
+  window.stopBroadcast = function () {
+    if (!confirm('Detener el broadcast?')) return;
+    socket.emit('stopBroadcast');
+    if (bcSource)   { try { bcSource.stop();    } catch (_) {} bcSource = null; }
+    if (bcAudioCtx) { try { bcAudioCtx.close(); } catch (_) {} bcAudioCtx = null; }
+    bcTransport = null;
+    addLog('Broadcast detenido');
+    toast('Broadcast detenido', 'info');
+  };
+
+  // ── Conferencias ──────────────────────────────────────────────────────────
+  window.showJoinConf = function () {
+    var row = document.getElementById('joinConfRow');
+    row.style.display = row.style.display === 'none' ? 'block' : 'none';
+  };
+
+  window.joinConference = function () {
+    var roomId = document.getElementById('confRoomId').value.trim();
+    if (!roomId) return;
+    if (S.currentRoom) { toast('Ya estas en una sala. Sal primero.', 'error'); return; }
+    socket.emit('conference:join', { roomId: roomId }, async function (resp) {
+      console.log('[DEBUG] conference:join resp:', JSON.stringify(resp));
+      console.log('[DEBUG] confChatBox existe:', !!document.getElementById('confChatBox'));
+      if (resp && resp.error) { toast('Error: ' + resp.error, 'error'); addLog('Error conf: ' + resp.error, 'log-error'); return; }
+      S.currentRoom = roomId;
+      document.getElementById('myRoomName').textContent = roomId;
+      document.getElementById('myConfRoom').style.display = 'block';
+      document.getElementById('joinConfRow').style.display = 'none';
+      document.getElementById('confChatBox').classList.add('activo');
+      document.getElementById('confChatMessages').innerHTML = '';
+      (resp.messages || []).forEach(function (m) {
+        renderChatMessage(m.fromName, m.message, m.timestamp);
+      });
+      addLog('Unido a sala ' + roomId, 'log-ok');
+      toast('Unido a sala ' + roomId, 'ok');
+      refreshConferences();
+
+      // Iniciar WebRTC en la sala
+      try {
+        if (!Device) { addLog('mediasoup-client no disponible', 'log-error'); return; }
+        var rtpCaps = await new Promise(function (r) { socket.emit('getRtpCapabilities', r); });
+        if (rtpCaps && rtpCaps.error) throw new Error(rtpCaps.error);
+        confDevice = new Device();
+        await confDevice.load({ routerRtpCapabilities: rtpCaps });
+
+        var tp = resp.transportParams;
+        confSendTransport = confDevice.createSendTransport(tp);
+
+        confSendTransport.on('connect', function (params, cb, eb) {
+          socket.emit('connectProducerTransport', { dtlsParameters: params.dtlsParameters }, function (r) {
+            if (r && r.error) return eb(new Error(r.error)); cb();
+          });
+        });
+        confSendTransport.on('produce', function (params, cb, eb) {
+          socket.emit('conference:produce', { roomId: roomId, kind: params.kind, rtpParameters: params.rtpParameters }, function (r) {
+            if (!r || r.error) return eb(new Error(r ? r.error : 'sin respuesta'));
+            cb({ id: r.id });
+          });
+        });
+        confSendTransport.on('connectionstatechange', function (state) {
+          addLog('Conf WebRTC: ' + state);
+        });
+
+        try {
+          if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+            throw new Error('navegador sin soporte de microfono (HTTP)');
+          }
+          confLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        } catch (e) {
+      addLog('Usando audio silencioso (sin microfono): ' + e.message);
+          var ctx = new AudioContext();
+          var dst = ctx.createMediaStreamDestination();
+          var osc = ctx.createOscillator();
+          osc.frequency.value = 0;
+          osc.connect(dst);
+          osc.start();
+          confLocalStream = dst.stream;
+        }
+
+        await confSendTransport.produce({ track: confLocalStream.getAudioTracks()[0] });
+        addLog('Audio enviado en conferencia', 'log-ok');
+
+        // Consumir productores existentes
+        (resp.otherProducers || []).forEach(function (prod) {
+          consumeConferenceProducer(roomId, prod.producerId);
+        });
+      } catch (e) {
+        addLog('Error WebRTC conf: ' + e.message, 'log-error');
+      }
+    });
+  };
+
+  window.leaveConference = function () {
+    if (!S.currentRoom) return;
+    socket.emit('conference:leave', { roomId: S.currentRoom });
+    addLog('Saliste de sala ' + S.currentRoom);
+    // Limpiar WebRTC de conferencia
+    if (confSendTransport) { try { confSendTransport.close(); } catch (_) {} confSendTransport = null; }
+    if (confLocalStream)   { confLocalStream.getTracks().forEach(function (t) { t.stop(); }); confLocalStream = null; }
+    confRecvMap.forEach(function (entry) {
+      try { entry.transport.close(); } catch (_) {}
+      if (entry.audioEl) { entry.audioEl.pause(); entry.audioEl = null; }
+    });
+    confRecvMap.clear();
+    confDevice = null;
+    S.currentRoom = null;
+    document.getElementById('myConfRoom').style.display = 'none';
+    document.getElementById('confChatBox').classList.remove('activo');
+    refreshConferences();
+  };
+
+  window.sendConfChat = function () {
+    var input = document.getElementById('confChatInput');
+    var msg   = input.value.trim();
+    console.log('[DEBUG] sendConfChat: msg=', msg, 'room=', S.currentRoom);
+    if (!msg || !S.currentRoom) { console.log('[DEBUG] cancelado: msg o room vacio'); return; }
+    socket.emit('conference:message', { roomId: S.currentRoom, message: msg });
+    input.value = '';
+  };
+
+  // ── Radio externa ─────────────────────────────────────────────────────────
+  var radioIntentionallyStopped = false;
+
+  function setRadioUI(on) {
+    var btn   = document.getElementById('radioBtn');
+    var label = document.getElementById('radioLabel');
+    var path  = document.getElementById('radioIconPath');
+    if (on) {
+      btn.className = 'radio-btn on';
+      label.textContent = 'En vivo';
+      path.setAttribute('d', 'M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z');
+    } else {
+      btn.className = 'radio-btn off';
+      label.textContent = 'Radio';
+      path.setAttribute('d', 'M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.21-1.79 4-4 4s-4-1.79-4-4H7c0 2.76 2.24 5 5 5s5-2.24 5-5h-1z');
+    }
+  }
+
+  window.toggleRadio = function () {
+    if (radioPlaying || radioAudio) {
+      radioIntentionallyStopped = true;
+      if (radioAudio) {
+        radioAudio.removeEventListener('error', window._radioErrorHandler);
+        radioAudio.pause();
+        radioAudio.src = '';
+        radioAudio = null;
+      }
+      radioPlaying = false;
+      setRadioUI(false);
+      addLog('Se ha detenido la radio', 'log-ok');
+      toast('Radio detenida', 'info');
+    } else {
+      try {
+        var audio = new Audio('https://stream.zeno.fm/sse58hcighnvv');
+        audio.autoplay = true;
+        radioIntentionallyStopped = false;
+
+        window._radioErrorHandler = function () {
+          if (radioIntentionallyStopped) return;
+          if (radioAudio === audio) { radioAudio = null; }
+          radioPlaying = false;
+          setRadioUI(false);
+          addLog('Radio detenida');
+        };
+        audio.addEventListener('error', window._radioErrorHandler);
+
+        audio.play().then(function () {
+          if (radioIntentionallyStopped) return;
+          if (radioAudio === audio) {
+            radioPlaying = true;
+            setRadioUI(true);
+            addLog('Radio reproduciendo', 'log-ok');
+            toast('Radio en vivo', 'ok');
+          }
+        }).catch(function () {
+          if (radioIntentionallyStopped) return;
+          if (radioAudio === audio) { radioAudio = null; }
+          radioPlaying = false;
+          setRadioUI(false);
+          addLog('Radio no disponible');
+        });
+        radioAudio = audio;
+      } catch (e) {
+        radioAudio = null;
+        radioPlaying = false;
+        setRadioUI(false);
+        toast('Radio detenida', 'info');
+        addLog('Radio no disponible');
+      }
+    }
+  };
+
+  window.clearLog = function () { document.getElementById('eventLog').innerHTML = ''; };
+
+  // ── Teclado ───────────────────────────────────────────────────────────────
+  function onEnter(id, fn) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') fn(); });
+  }
+  onEnter('agentId',      window.login);
+  onEnter('agentName',    window.login);
+  onEnter('callNumber',   window.makeCall);
+  onEnter('confRoomId',   window.joinConference);
+  onEnter('confChatInput',window.sendConfChat);
+
+})();
+</script>
+</body>
+</html>
